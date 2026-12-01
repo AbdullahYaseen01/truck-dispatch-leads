@@ -78,7 +78,7 @@ function render() {
   const rows = filtered();
   $('rows').innerHTML = rows.map((r) => `<tr><td class="score">${esc(r.reply_score)}</td><td class="mc">${esc(r.mc_number)}</td><td>${esc(r.zip_code)}</td>
     <td>${esc(r.name)}</td><td>${esc(r.owner_name)}</td>
-    <td>${r.phone ? `<a href="tel:+1${esc(String(r.phone).replace(/\D/g, ''))}">${esc(phoneFmt(r.phone))}</a>` : '<span class="muted">—</span>'}</td>
+    <td>${r.phone ? `<a href="tel:+1${esc(String(r.phone).replace(/\D/g, ''))}">${esc(phoneFmt(r.phone))}</a>${r.line ? `<div class="muted">${esc(r.line)} · ${esc(String(r.phone_carrier || '').replace(/\s*-\s*[A-Z]{2}$/, '').toLowerCase())}</div>` : ''}` : '<span class="muted">—</span>'}</td>
     <td>${r.email ? `<a href="mailto:${esc(r.email)}">${esc(r.email)}</a>` : '<span class="muted">—</span>'}</td>
     <td>${esc(r.state)}<div class="muted">${esc(r.city)}</div></td><td>${esc(r.active_since)}</td><td class="why">${esc(r.why)}</td></tr>`).join('')
     || '<tr><td colspan="10" class="muted">No contacts match.</td></tr>';

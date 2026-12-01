@@ -187,3 +187,16 @@ test('learning: small samples never move scores; a clear difference moves them a
   assert.ok(learnedAdjustment(['source:fmcsa_census'], model).points < 0);
   assert.equal(learnedAdjustment(['equipment:reefer'], model).points, 0, 'traits without enough data are ignored');
 });
+
+test('phone line type keeps real mobile carriers and flags Google Voice style VoIP blocks', async () => {
+  const { lineType } = await import('../src/lib/phone-line.js');
+  assert.equal(lineType('CELLCO PARTNERSHIP DBA VERIZON WIRELESS - MO'), 'mobile');
+  assert.equal(lineType('NEW CINGULAR WIRELESS PCS, LLC - IL'), 'mobile');
+  assert.equal(lineType('STPCS JOINT VENTURE, LLC'), 'mobile');
+  assert.equal(lineType('ONVOY, LLC - CA'), 'voip');
+  assert.equal(lineType('BANDWIDTH.COM CLEC, LLC - CA'), 'voip');
+  assert.equal(lineType('LEVEL 3 COMMUNICATIONS, LLC - FL'), 'voip');
+  assert.equal(lineType('SOUTHWESTERN BELL'), 'landline');
+  assert.equal(lineType('SPOK, INC.'), 'pager');
+  assert.equal(lineType(''), 'unknown');
+});

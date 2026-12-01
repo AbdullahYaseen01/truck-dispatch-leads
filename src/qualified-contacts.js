@@ -37,21 +37,33 @@ for (const c of carriers) {
 }
 // Highest score first; ties go to the carrier closest to the 5-month mark.
 scored.sort((a, b) => b.score - a.score || b.active_since.localeCompare(a.active_since));
-const picked = top > 0 ? scored.slice(0, top) : scored;
+// Keep only phones a driver answers himself: by default mobile numbers, no Google Voice/VoIP, landline or pager.
+const lines = new Set(String(arg('lines', 'mobile')).split(',').map((s) => s.trim()).filter(Boolean));
+const { loadPhoneLines } = await import('./lib/phone-line.js');
+const phoneLine = await loadPhoneLines({ cacheDir: path.join(config.dataDir, 'nanpa') });
+const picked = [];
+for (const c of scored) {
+  if (top > 0 && picked.length >= top) break;
+  // FMCSA has a cell phone field besides the main phone; take the first number that passes.
+  const tried = [c.census.cell_phone, c.census.phone].filter(Boolean).map((n) => ({ n, ...phoneLine(n) }));
+  const p = tried.find((t) => lines.has(t.line));
+  if (!p) { const k = `${tried[0]?.line ?? 'no'} phone`; excluded[k] = (excluded[k] || 0) + 1; continue; }
+  picked.push(Object.assign(c, { phone: String(p.n).replace(/\D/g, '').slice(-10), line: p.line, phone_carrier: p.carrier }));
+}
 
 const leads = picked.map((c) => {
   const lead = mapCensusRow(c.census);
   Object.assign(lead, {
-    mc_number: c.mc, zip_code: c.zip, operating_status: 'authorized', fleet_size: c.power_units || lead.fleet_size,
+    mc_number: c.mc, zip_code: c.zip, phone: c.phone, operating_status: 'authorized', fleet_size: c.power_units || lead.fleet_size,
     authority_event: { type: 'active', at: `${c.active_since}T00:00:00.000Z`, status: 'Active', reason: 'continuously active since' },
   });
   return { c, lead };
 });
 
 fs.mkdirSync(path.dirname(out), { recursive: true });
-const COLS = ['reply_score', 'mc_number', 'zip_code', 'name', 'owner_name', 'phone', 'email', 'state', 'city', 'usdot_number', 'active_since', 'tractors', 'power_units', 'why'];
+const COLS = ['reply_score', 'mc_number', 'zip_code', 'name', 'owner_name', 'phone', 'line', 'phone_carrier', 'email', 'state', 'city', 'usdot_number', 'active_since', 'tractors', 'power_units', 'why'];
 const rows = leads.map(({ c, lead }) => ({
-    reply_score: c.score, why: c.why, mc_number: `MC${c.mc}`, zip_code: c.zip, name: lead.name, owner_name: lead.owner_name || '', phone: lead.phone || '', email: lead.emails[0]?.email || '',
+    reply_score: c.score, why: c.why, mc_number: `MC${c.mc}`, zip_code: c.zip, name: lead.name, owner_name: lead.owner_name || '', phone: c.phone, line: c.line, phone_carrier: c.phone_carrier, email: lead.emails[0]?.email || '',
     state: lead.state, city: lead.city, usdot_number: c.dot, active_since: c.active_since, tractors: c.tractors, power_units: c.power_units || '',
 }));
 writeCsv(out, COLS, rows);
